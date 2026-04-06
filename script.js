@@ -11,34 +11,45 @@ const seletorVozes = document.querySelector('#lista-vozes-br');
 const btnPlayStop = document.querySelector('#btn-play-stop');
 const btnPausar = document.querySelector('#btn-pausar');
 const statusLeitura = document.querySelector('#status-leitura');
-const controlesPag = document.querySelector('#controles-paginacao');
 const barraVelocidade = document.querySelector('#controle-velocidade');
-
 const sintetizador = window.speechSynthesis;
 
-// --- GESTÃO DE VOZES ---
+// --- CONFIGURAÇÃO DE VOZES ---
 function carregarVozes() {
     const vozesBR = sintetizador.getVoices().filter(v => v.lang.includes('pt-BR'));
     seletorVozes.innerHTML = vozesBR.map(v => `<option value="${v.name}">${v.name}</option>`).join('');
-    const salva = localStorage.getItem('voz_pref');
+    
+    const salva = localStorage.getItem('voz_preferida');
     if (salva) seletorVozes.value = salva;
 }
 sintetizador.onvoiceschanged = carregarVozes;
 
-// --- FUNÇÃO DE RENDERIZAÇÃO ---
-async function renderizarPDF() {
-    visualizador.innerHTML = '';
-    if (!documentoGlobal) return;
+seletorVozes.onchange = () => {
+    localStorage.setItem('voz_preferida', seletorVozes.value);
+};
 
+// --- RENDERIZAÇÃO DO PDF ---
+function obterEscala() {
+    const largura = window.innerWidth;
+    if (largura < 600) return 0.8;
+    if (largura < 1024) return 1.2;
+    return 1.5;
+}
+
+async function renderizarPDF() {
+    if (!documentoGlobal) return;
+    visualizador.innerHTML = '';
+    
+    const escala = obterEscala();
     const inicio = modoContinuo ? 1 : paginaAtual;
     const fim = modoContinuo ? documentoGlobal.numPages : paginaAtual;
 
-    controlesPag.classList.toggle('oculto', modoContinuo);
+    document.querySelector('#controles-paginacao').classList.toggle('oculto', modoContinuo);
     document.querySelector('#info-pag').textContent = `${paginaAtual} / ${documentoGlobal.numPages}`;
 
     for (let i = inicio; i <= fim; i++) {
         const pagina = await documentoGlobal.getPage(i);
-        const visualizacao = pagina.getViewport({ scale: 1.5 });
+        const visualizacao = pagina.getViewport({ scale: escala });
 
         const wrapper = document.createElement('div');
         wrapper.className = 'pagina-wrapper';
@@ -60,82 +71,68 @@ async function renderizarPDF() {
     }
 }
 
-// --- CONTROLE DE ÁUDIO REATIVO ---
-
-// Função que aplica mudanças IMEDIATAS (Voz ou Velocidade)
-function aplicarMudancaImediata() {
-    if (sintetizador.speaking) {
-        // Se estiver lendo ou pausado, reiniciamos com as novas configs
-        const estavaPausado = sintetizador.paused;
-        sintetizador.cancel(); 
-        
-        // Pequeno delay para o navegador processar o cancelamento
-        setTimeout(() => {
-            iniciarNovaLeitura();
-            if (estavaPausado) sintetizador.pause(); 
-        }, 50);
-    }
-}
-
-// Evento: Troca de Voz IMEDIATA
-seletorVozes.onchange = () => {
-    localStorage.setItem('voz_pref', seletorVozes.value);
-    aplicarMudancaImediata();
-};
-
-// Evento: Troca de Velocidade IMEDIATA
+// --- CONTROLES DE ÁUDIO ---
 barraVelocidade.oninput = () => {
     document.querySelector('#valor-vel').textContent = barraVelocidade.value;
-    aplicarMudancaImediata();
 };
 
 btnPlayStop.onclick = () => {
-    if (sintetizador.speaking && !sintetizador.paused) {
+    // Se estiver lendo OU pausado, a ação deve ser PARAR
+    if (sintetizador.speaking || sintetizador.paused) {
         sintetizador.cancel();
-        resetarBotoes();
-    } else if (sintetizador.paused) {
-        sintetizador.resume();
-        atualizarBotoesExecucao();
+        resetarInterfacePlayer();
+        window.getSelection().removeAllRanges(); // Limpa a seleção azul da tela
     } else {
-        iniciarNovaLeitura();
+        iniciarLeitura();
     }
 };
 
 btnPausar.onclick = () => {
+    // Pausa
     if (sintetizador.speaking && !sintetizador.paused) {
         sintetizador.pause();
         btnPausar.textContent = "Retomar";
         statusLeitura.textContent = "Leitura pausada.";
-    } else if (sintetizador.paused) {
+    } 
+    // Retoma
+    else if (sintetizador.paused) {
         sintetizador.resume();
         btnPausar.textContent = "Pausar";
-        statusLeitura.textContent = "Lendo...";
+        statusLeitura.textContent = "Lendo agora...";
     }
 };
 
-async function iniciarNovaLeitura() {
+async function iniciarLeitura() {
+    // Se não houver texto selecionado, lê a página toda
     if (!textoParaLer && documentoGlobal) {
-        const pag = await documentoGlobal.getPage(paginaAtual);
-        const cont = await pag.getTextContent();
-        textoParaLer = cont.items.map(i => i.str).join(' ');
+        const p = await documentoGlobal.getPage(paginaAtual);
+        const c = await p.getTextContent();
+        textoParaLer = c.items.map(item => item.str).join(' ');
     }
-
-    if (!textoParaLer) return;
-
-    const fala = new SpeechSynthesisUtterance(textoParaLer);
-    const vozes = sintetizador.getVoices();
-    fala.voice = vozes.find(v => v.name === seletorVozes.value);
-    fala.rate = parseFloat(barraVelocidade.value);
-
-    fala.onstart = () => atualizarBotoesExecucao();
-    fala.onend = () => {
-        if (!sintetizador.pending) resetarBotoes();
-    };
-
-    sintetizador.speak(fala);
+    executarFala();
 }
 
-function atualizarBotoesExecucao() {
+function executarFala() {
+    if (!textoParaLer) return;
+    
+    sintetizador.cancel(); // Garante que não sobreponha áudios
+
+    setTimeout(() => {
+        const fala = new SpeechSynthesisUtterance(textoParaLer);
+        fala.voice = sintetizador.getVoices().find(v => v.name === seletorVozes.value);
+        fala.rate = parseFloat(barraVelocidade.value);
+        
+        fala.onstart = configurarInterfaceLendo;
+        
+        fala.onend = () => { 
+            resetarInterfacePlayer(); 
+        };
+        
+        sintetizador.speak(fala);
+    }, 50);
+}
+
+function configurarInterfaceLendo() {
     btnPlayStop.textContent = "Parar";
     btnPlayStop.className = "cor-perigo";
     btnPausar.disabled = false;
@@ -143,24 +140,39 @@ function atualizarBotoesExecucao() {
     statusLeitura.textContent = "Lendo agora...";
 }
 
-function resetarBotoes() {
+function resetarInterfacePlayer() {
     btnPlayStop.textContent = "Iniciar Leitura";
     btnPlayStop.className = "cor-sucesso";
     btnPausar.disabled = true;
     btnPausar.textContent = "Pausar";
-    statusLeitura.textContent = "Aguardando...";
-    textoParaLer = ""; // Limpa para permitir nova seleção ou nova página
+    statusLeitura.textContent = "Aguardando próxima seleção...";
+    textoParaLer = "";
 }
 
-// --- EVENTOS DE INTERFACE ---
+// --- EVENTOS DO SISTEMA ---
+
+// MouseUp atrelado APENAS ao visualizador do PDF para evitar bugs com os botões
+visualizador.addEventListener('mouseup', () => {
+    const selecao = window.getSelection().toString();
+    if (selecao.length > 3) {
+        textoParaLer = selecao;
+        statusLeitura.textContent = "Seleção pronta para ler. Clique em Iniciar.";
+        
+        // Se a IA já estiver falando/pausada, interrompe e começa a ler o novo trecho
+        if (sintetizador.speaking || sintetizador.paused) {
+            executarFala();
+        }
+    }
+});
+
 document.querySelector('#selecionar-pdf').onchange = (e) => {
-    const leitor = new FileReader();
-    leitor.onload = async () => {
-        const bytes = new Uint8Array(leitor.result);
-        documentoGlobal = await pdfJS.getDocument(bytes).promise;
+    const reader = new FileReader();
+    reader.onload = async () => {
+        documentoGlobal = await pdfJS.getDocument(new Uint8Array(reader.result)).promise;
+        paginaAtual = 1; // Reseta para a página 1 ao abrir um novo PDF
         renderizarPDF();
     };
-    leitor.readAsArrayBuffer(e.target.files[0]);
+    reader.readAsArrayBuffer(e.target.files[0]);
 };
 
 document.querySelector('#btn-alternar-modo').onclick = (e) => {
@@ -169,29 +181,27 @@ document.querySelector('#btn-alternar-modo').onclick = (e) => {
     renderizarPDF();
 };
 
-document.addEventListener('mouseup', () => {
-    const selecao = window.getSelection().toString();
-    if (selecao.length > 3) {
-        textoParaLer = selecao;
-        statusLeitura.textContent = "Texto selecionado pronto.";
-        // Se já estiver lendo algo, troca para a nova seleção imediatamente
-        if (sintetizador.speaking) aplicarMudancaImediata();
-    }
-});
-
 document.querySelector('#btn-prox').onclick = () => { 
     if (paginaAtual < documentoGlobal.numPages) { 
         paginaAtual++; 
         sintetizador.cancel();
+        resetarInterfacePlayer();
         renderizarPDF(); 
     } 
 };
+
 document.querySelector('#btn-ant').onclick = () => { 
     if (paginaAtual > 1) { 
         paginaAtual--; 
         sintetizador.cancel();
+        resetarInterfacePlayer();
         renderizarPDF(); 
     } 
 };
+
+// Re-renderiza o PDF se o usuário girar o celular ou redimensionar a janela
+window.addEventListener('resize', () => { 
+    if (documentoGlobal) renderizarPDF(); 
+});
 
 window.onload = carregarVozes;
