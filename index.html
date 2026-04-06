@@ -2,8 +2,8 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leitor PDF Master - Controle de Fluxo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Leitor PDF Master - Final</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf_viewer.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -12,20 +12,22 @@
     <div class="barra-ferramentas">
         <div class="linha-controles">
             <div class="grupo-ajuste">
+                <label for="selecionar-pdf">📁 PDF:</label>
                 <input type="file" id="selecionar-pdf" accept="application/pdf">
             </div>
             
             <button id="btn-alternar-modo" class="botao-secundario">Modo: Página Única</button>
 
-            <div id="controles-paginacao" class="oculto">
+            <div id="controles-paginacao">
                 <button id="btn-ant">◀</button>
-                <span id="info-pag">1 / 1</span>
+                <span id="info-pag">0 / 0</span>
                 <button id="btn-prox">▶</button>
             </div>
         </div>
 
         <div class="linha-controles">
             <div class="grupo-ajuste">
+                <label>Voz BR:</label>
                 <select id="lista-vozes-br"></select>
             </div>
 
@@ -39,7 +41,7 @@
                 <button id="btn-pausar" class="cor-alerta" disabled>Pausar</button>
             </div>
         </div>
-        <p class="status-texto" id="status-leitura">Selecione um texto e clique em Iniciar.</p>
+        <p class="status-texto" id="status-leitura">Selecione um arquivo ou um texto para começar.</p>
     </div>
 
     <div id="visualizador-principal"></div>
