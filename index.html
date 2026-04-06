@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leitor PDF Master - Controle de Fluxo</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf_viewer.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="barra-ferramentas">
+        <div class="linha-controles">
+            <div class="grupo-ajuste">
+                <input type="file" id="selecionar-pdf" accept="application/pdf">
+            </div>
+            
+            <button id="btn-alternar-modo" class="botao-secundario">Modo: Página Única</button>
+
+            <div id="controles-paginacao" class="oculto">
+                <button id="btn-ant">◀</button>
+                <span id="info-pag">1 / 1</span>
+                <button id="btn-prox">▶</button>
+            </div>
+        </div>
+
+        <div class="linha-controles">
+            <div class="grupo-ajuste">
+                <select id="lista-vozes-br"></select>
+            </div>
+
+            <div class="grupo-ajuste">
+                <label>Velocidade: <span id="valor-vel">1.0</span>x</label>
+                <input type="range" id="controle-velocidade" min="0.5" max="2.5" step="0.1" value="1.0">
+            </div>
+
+            <div class="acoes-player">
+                <button id="btn-play-stop" class="cor-sucesso">Iniciar Leitura</button>
+                <button id="btn-pausar" class="cor-alerta" disabled>Pausar</button>
+            </div>
+        </div>
+        <p class="status-texto" id="status-leitura">Selecione um texto e clique em Iniciar.</p>
+    </div>
+
+    <div id="visualizador-principal"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
